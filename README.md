@@ -96,6 +96,78 @@ simply overwriting the `system.bin` file under in the boot partition mounted at
 When using a ramdisk only, it is generally safe to update the whole system buy
 replacing the files in the boot partition.
 
+## Feature Descriptions
+The following may use the terms *register* and *variable* interchangeably as
+all available firmware registers are mapped to rogue variables.
+
+### Triggers
+This describes the current trigger setup, but the exact configuration may be
+subject to change.
+
+All triggers related settings are under the `AbortTrigs` node.
+Each type of trigger logic is instantiated for each ADC channel separately. The
+corresponding nodes in the rogue tree are named like `<trig type>Trig[<channel
+idx>]`. Each trigger type has it's own set of settings. Similar functions are
+usually named the same where possible.
+
+#### Enabling Trigger Types/Channels
+The logic or of all trigger outputs over all types and channels is taken as the
+overall output. However, each trigger type and channel may be deactivated.
+To activate a channel, the `Ch<channel idx>En` variables can be used. To
+activate a trigger type the `<trig type>En` variables can be used. Both are 1
+bit flag type variables.
+
+For now the output is directly wired to the ring buffer readout trigger inputs.
+In a later revision a external trigger input will be added.
+
+Triggers of all available types must be individually armed by writing `0x1` to
+the corresponding `Arm` register (under each trigger type/channel node).
+To disarm a trigger, write `0x0` to the `Arm` register.
+By default a trigger disarms after firing. To auto re-arm after firing, set the
+`KeepArm` register to `0x1`.
+
+Triggers of all available types can be forced from software by writing `0x1` to
+the corresponding `ForceTrig` registers.
+
+One may observe the `state` register of each trigger to see if it is in idle,
+armed or otherwise stuck (there is a hysteresis wait state as well).
+
+##### Threshold Trigger
+Simple threshold trigger, with hysteresis. The settings should be obvious from
+the variable names.
+
+##### Time Over Threshold Trigger
+Similar to the threshold trigger but only fires after the threshold was crossed
+(and stayed crossed) for a given time.
+Threshold and hysteresis settings should be obvious.
+The time over threshold (TOT) can be set using the `TotCountTrig` or `TotUs`
+(scaled version of the former) variables.
+Technically if TOT is set to zero, this is (or should be) equivalent to the
+threshold trigger.
+
+##### Revolution Synchronous Integration Trigger
+Considerably more complicated, assumes that a revolution signal is available,
+only implemented but not tested so far.
+A detailled description will be added later.
+
+#### Trigger Delay
+As the ring buffers are stopped for readout immediately after the trigger
+arrives, no data after the trigger is recorded. In order to allow for data
+acquisition after the trigger, a delay (or holdoff) functionality has been
+added.
+The `TrigDly` and `TrigDlyUs` (scaled version of the former) can be used to set
+the delay which dictates how much time to wait until forwarding the trigger (to
+the ring buffers).
+
+#### Injection Veto
+There is a injection veto input already implemented but not yet functional
+without an external connection. The veto delay and window length can be set.
+
+#### Trigger Rate
+A rate limiter is included in the firmware to avoid extremely high data rates
+when adjusting the trigger conditions, which could lead to a trigger being
+constantly output (if the set condition is always true and `KeepArm` is set).
+
 ## Other Notes
 ### Shutting Down
 The RedPitaya board does not have proper power management that could power down
