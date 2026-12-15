@@ -92,7 +92,9 @@ begin
             -- Injection signal input (use for veto)
             injSig          => r.injSig,
             -- Trigger output
-            abortTrig       => open,
+            abortTrigRaw    => open,
+            abortTrigVet    => open,
+            abortTrigDlyd   => open,
             -- AXI-Lite Interface (axilClk domain)
             axilClk         => axilClk,
             axilRst         => axilRst,

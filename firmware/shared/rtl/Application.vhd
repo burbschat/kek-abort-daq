@@ -79,7 +79,7 @@ architecture mapping of Application is
 
     signal count : slv(31 downto 0) := (others => '0');
 
-    signal abortTrig     : sl := '0';
+    signal abortTrigVet  : sl := '0';
     signal abortTrigDlyd : sl := '0';
     signal buffTrig      : sl := '0';
 
@@ -295,7 +295,8 @@ begin
             -- Injection signal input (use for veto)
             injSig          => injSig,
             -- Trigger output
-            abortTrig       => abortTrig,
+            abortTrigRaw    => open,
+            abortTrigVet    => abortTrigVet,
             -- Trigger output (delayed)
             abortTrigDlyd   => abortTrigDlyd,
             -- AXI-Lite Interface (axilClk domain)
@@ -307,6 +308,6 @@ begin
             axilReadSlave   => axilReadSlaves(AXIL_TRIGS_INDEX_C));
 
     -- Connect abort trigger output port
-    abortReq <= abortTrig;
+    abortReq <= abortTrigVet;
 
 end mapping;
