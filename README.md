@@ -145,6 +145,9 @@ The time over threshold (TOT) can be set using the `TotCountTrig` or `TotUs`
 Technically if TOT is set to zero, this is (or should be) equivalent to the
 threshold trigger.
 
+Use `AbortTrigs.TotMonitor[<channel idx>]` to measure pulse rates at different
+thresholds and TOT settings without affecting the abort trigger.
+
 ##### Revolution Synchronous Integration Trigger
 Considerably more complicated, assumes that a revolution signal is available,
 only implemented but not tested so far.

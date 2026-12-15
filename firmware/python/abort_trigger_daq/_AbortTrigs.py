@@ -245,3 +245,7 @@ class AbortTrigs(pr.Device):
         for i in range(n_adc_channels):
             self.add(app.RevSyncIntTrig(name=f"RevSyncIntTrig[{i}]", offset=offset, clkFreq=clkFreq, numWnds=2))
             offset += offset_increment
+
+        for i in range(n_adc_channels):
+            self.add(app.TotMonitor(name=f"TotMonitor[{i}]", offset=offset, clkFreq=clkFreq))
+            offset += offset_increment

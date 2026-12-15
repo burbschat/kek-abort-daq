@@ -7,3 +7,4 @@ from abort_trigger_daq._TotTrig import *
 from abort_trigger_daq._AbortTrigs import *
 from abort_trigger_daq._RevSyncIntTrig import *
 from abort_trigger_daq._RevSigCtrl import *
+from abort_trigger_daq._TotMonitor import *
