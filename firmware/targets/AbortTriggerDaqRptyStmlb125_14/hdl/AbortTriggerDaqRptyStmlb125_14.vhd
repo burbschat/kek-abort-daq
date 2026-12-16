@@ -122,11 +122,15 @@ begin
     -- Keep it unsigned value (half range is 0V) as the trigger implementations
     -- sort of assume this. In principle one could convert them all to signed.
     -- Concurrent assignment did not work wiht IOB on the IO ports.
+    -- The lower two bits are not used and tied to 0, so flipping them here as
+    -- well would be wrong. Still keep the 16 bit width as the other modules
+    -- assume it for now. Could wire in some other information in the lower
+    -- bits later (trigger timing etc.).
     process(adcClk)
     begin
         if rising_edge(adcClk) then
-            adcDatFlipped(0) <= not adc_dat_a_i;
-            adcDatFlipped(1) <= not adc_dat_b_i;
+            adcDatFlipped(0) <= (not adc_dat_a_i(15 downto 2)) & b"00";
+            adcDatFlipped(1) <= (not adc_dat_b_i(15 downto 2)) & b"00";
         end if;
     end process;
 
