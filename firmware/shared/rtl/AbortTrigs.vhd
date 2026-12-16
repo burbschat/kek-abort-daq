@@ -119,9 +119,9 @@ architecture mapping of AbortTrigs is
     signal rin : RegType;
 
     -- Internal signal for abort trigger
-    signal abortTrigIntRaw : sl := '0';
+    signal abortTrigRawInt    : sl := '0';
     -- Internal signal for abort trigger after veto
-    signal abortTrigIntVet : sl := '0';
+    signal abortTrigIntVetInt : sl := '0';
 
     -- AXI-Lite but synchronized to the adc clock domain
     signal axilAdcReadMaster  : AxiLiteReadMasterType;
@@ -299,12 +299,12 @@ begin
     -- Enable mask idx 0: Threshold trigger
     -- Enable mask idx 1: Time-over-threshold trigger
     -- Enable mask idx 2: Revolution signal synchronized integral trigger
-    abortTrigIntRaw <= (uOr(thrTrigs) or uOr(totTrigs) or uOr(revSyncTrigs));
-    abortTrigIntVet <= abortTrigIntRaw and not (r.injVetActive and r.injVetEn);  -- Apply the veto if enabled
+    abortTrigRawInt    <= (uOr(thrTrigs) or uOr(totTrigs) or uOr(revSyncTrigs));
+    abortTrigIntVetInt <= abortTrigRawInt and not (r.injVetActive and r.injVetEn);  -- Apply the veto if enabled
 
     -- Assign to output port
-    abortTrigRaw <= abortTrigIntRaw;
-    abortTrigVet <= abortTrigIntVet;
+    abortTrigRaw <= abortTrigRawInt;
+    abortTrigVet <= abortTrigIntVetInt;
 
     -------------------------------
     -- Registers and Injection Veto
@@ -312,7 +312,7 @@ begin
 
     comb : process (axilAdcReadMasters(AXIL_REG_INDEX),
                     axilAdcWriteMasters(AXIL_REG_INDEX),
-                    r, axilAdcRst, injSig, abortTrigIntRaw) is
+                    r, axilAdcRst, injSig, abortTrigRawInt) is
         variable v      : RegType;
         variable axilEp : AxiLiteEndPointType;
     begin
@@ -361,7 +361,7 @@ begin
         -- Ignore triggers while counting to avoid reset again before trigger
         -- output situation. This means that triggers are ignored here if the
         -- rate is too high.
-        if (abortTrigIntRaw = '1') and (r.trigDlyCntRun = '0') then
+        if (abortTrigRawInt = '1') and (r.trigDlyCntRun = '0') then
             v.trigDlyCnt    := (others => '0');
             v.trigDlyCntRun := '1';
         elsif (r.trigDlyCntRun = '1') then
