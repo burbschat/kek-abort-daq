@@ -58,7 +58,7 @@ entity AbortTriggerDaqRptyStmlb125_14 is
         abortReq          : out   sl;   -- Abort request output
         revSig            : in    sl;   -- Revolution signal input
         injSig            : in    sl;   -- Injection signal input
-        extTrig           : in    sl);  -- External trigger input
+        abortSig          : in    sl);  -- Abort signal (use as buffer trigger)
 end entity AbortTriggerDaqRptyStmlb125_14;
 
 architecture top_level of AbortTriggerDaqRptyStmlb125_14 is
@@ -230,6 +230,6 @@ begin
             abortReq        => abortReq,
             revSigIn        => revSig,
             injSig          => injSig,
-            extTrig         => extTrig);
+            extTrig         => abortSig);
 
 end architecture top_level;
