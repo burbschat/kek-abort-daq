@@ -304,7 +304,7 @@ begin
 
     -- Assign to output port
     abortTrigRaw <= abortTrigIntRaw;
-    abortTrigVet <= abortTrigIntRaw;
+    abortTrigVet <= abortTrigIntVet;
 
     -------------------------------
     -- Registers and Injection Veto
