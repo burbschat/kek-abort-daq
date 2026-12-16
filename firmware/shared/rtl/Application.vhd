@@ -295,8 +295,8 @@ begin
             -- Injection signal input (use for veto)
             injSig          => injSig,
             -- Trigger output
-            abortTrigRaw    => open,
-            abortTrigVet    => abortTrigVet,
+            abortReqRaw     => open,
+            abortReqVet     => abortTrigVet,
             -- Trigger output (delayed)
             abortTrigDlyd   => abortTrigDlyd,
             -- AXI-Lite Interface (axilClk domain)

@@ -33,10 +33,10 @@ entity AbortTrigs is
         -- Should have window and delay setting.
         injSig          : in  sl;
         -- Trigger output
-        abortTrigRaw    : out sl;       -- Immediate, no veto
-        abortTrigVet    : out sl;       -- Immediate, with veto
+        abortReqRaw     : out sl;       -- Immediate, no veto, after out enable
+        abortReqVet     : out sl;  -- Immediate, with veto, after out enable
         -- Trigger output (delayed)
-        abortTrigDlyd   : out sl;       -- Delayed, no veto
+        abortTrigDlyd   : out sl;       -- Delayed, no veto, before out enable (i.e. always output)
         -- AXI-Lite Interface (axilClk domain)
         axilClk         : in  sl;
         axilRst         : in  sl := '0';
@@ -81,6 +81,7 @@ architecture mapping of AbortTrigs is
     type RegType is record
         -- enMask          : slv(NUM_TRIG_TYPES_C-1 downto 0);
         -- chMask          : slv(NUM_CH_C-1 downto 0);
+        abortReqEn      : sl;           -- Enable abort request outputs
         injSig          : sl;
         injSigDly       : slv(31 downto 0);  -- Initial delay from injSig until veto window
         injSigDlyCnt    : slv(31 downto 0);  -- Counter to measure time for injSig delay
@@ -100,6 +101,7 @@ architecture mapping of AbortTrigs is
     constant REG_INIT_C : RegType := (
         -- enMask          => (others => '0'),
         -- chMask          => (others => '0'),
+        abortReqEn      => '0',
         injSig          => '0',
         injSigDly       => (others => '0'),
         injSigDlyCnt    => (others => '0'),
@@ -302,9 +304,9 @@ begin
     abortTrigRawInt    <= (uOr(thrTrigs) or uOr(totTrigs) or uOr(revSyncTrigs));
     abortTrigIntVetInt <= abortTrigRawInt and not (r.injVetActive and r.injVetEn);  -- Apply the veto if enabled
 
-    -- Assign to output port
-    abortTrigRaw <= abortTrigRawInt;
-    abortTrigVet <= abortTrigIntVetInt;
+    -- Assign to output port but gate with the enable flag
+    abortReqRaw <= abortTrigRawInt and r.abortReqEn;
+    abortReqVet <= abortTrigIntVetInt and r.abortReqEn;
 
     -------------------------------
     -- Registers and Injection Veto
@@ -401,6 +403,7 @@ begin
         axiSlaveRegister (axilEp, x"14", 0, v.injVetWndLen);  -- Injection veto window length
         axiSlaveRegisterR(axilEp, x"18", 0, v.injVetWndCnt);  -- Injection veto window length counter readback
         axiSlaveRegister (axilEp, x"1C", 0, v.injVetEn);  -- Injection veto enable (i.e. actually veto the trigger outputs)
+        axiSlaveRegister (axilEp, x"1C", 1, v.abortReqEn);  -- Abort request outputs enable
         axiSlaveRegister (axilEp, x"20", 0, v.trigDly);  -- Delay to apply to delayed version of trigger output
         axiSlaveRegisterR(axilEp, x"24", 0, v.trigDlyCnt);  -- Count for delayed version of trigger output
 

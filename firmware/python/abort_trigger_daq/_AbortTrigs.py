@@ -198,6 +198,18 @@ class AbortTrigs(pr.Device):
 
         self.add(
             pr.RemoteVariable(
+                name="AbortReqEn",
+                description="Abort request outputs enable",
+                offset=0x1C,
+                bitOffset=1,
+                bitSize=1,
+                mode="RW",
+                hidden=False,
+            )
+        )
+
+        self.add(
+            pr.RemoteVariable(
                 name="TrigDly",
                 description="Delay for delayed version of trigger output (in clock cycles)",
                 minimum=2,
