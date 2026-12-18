@@ -133,7 +133,7 @@ begin
             v.sigCnt := (others => '0');
         else
             -- Only increment the counters when this module is enabled
-            if r.enable then
+            if r.enable = '1' then
                 v.cycCnt := r.cycCnt + 1;
 
                 if r.cntEdges = '1' then
