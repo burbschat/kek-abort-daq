@@ -13,8 +13,9 @@ use work.AppPkg.all;
 
 entity RevSigCtrl is
     generic (
-        CLOCK_FREQ_G : real := 125.0e6;  -- in Hz
-        TPD_G        : time := 1 ns);
+        -- CLOCK_FREQ_G : real    := 125.0e6;  -- in Hz
+        COMMON_CLK_G : boolean := false;
+        TPD_G        : time    := 1 ns);
     port (
         clk             : in  sl;
         rst             : in  sl;
@@ -82,7 +83,7 @@ begin
     U_AxiLiteAsync : entity surf.AxiLiteAsync
         generic map (
             TPD_G           => TPD_G,
-            COMMON_CLK_G    => false,
+            COMMON_CLK_G    => COMMON_CLK_G,
             NUM_ADDR_BITS_G => 32)
         port map (
             -- Slave Interface (axiClk domain)

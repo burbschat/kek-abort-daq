@@ -8,7 +8,7 @@ class ThrTrig(pr.Device):
         self._trigStatesEnum = {
             0x0: "IDLE",
             0x1: "ARMED",
-            0x2: "HYSTERESIS",
+            0x2: "WAIT",
         }
 
         self._trigDirectionsEnum = {
@@ -104,6 +104,10 @@ class ThrTrig(pr.Device):
                 hidden=False,
             )
         )
+
+        @self.command()
+        def ForceTrigCmd():
+            self.ForceTrig.set(1)
 
         self.add(
             pr.RemoteVariable(

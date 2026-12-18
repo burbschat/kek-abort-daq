@@ -112,13 +112,16 @@ usually named the same where possible.
 
 #### Enabling Trigger Types/Channels
 The logic or of all trigger outputs over all types and channels is taken as the
-overall output. However, each trigger type and channel may be deactivated.
-To activate a channel, the `Ch<channel idx>En` variables can be used. To
-activate a trigger type the `<trig type>En` variables can be used. Both are 1
-bit flag type variables.
+overall output. However, each trigger type and channel may be
+activated/deactivated using the `TriggerOutEn` register available for each
+trigger instance.
 
-For now the output is directly wired to the ring buffer readout trigger inputs.
-In a later revision a external trigger input will be added.
+There further is an overall output gate for the abort request signal output:
+`AbortTrigs.AbortReqEn`. This must be set to 1 to let any abort requests
+through.
+The buffers however are not triggered of this but rather a non vetoed, delayed
+trigger. **TODO**: Probably want the veto for the buffer dump as well, right?
+Fix this...
 
 Triggers of all available types must be individually armed by writing `0x1` to
 the corresponding `Arm` register (under each trigger type/channel node).
@@ -127,7 +130,8 @@ By default a trigger disarms after firing. To auto re-arm after firing, set the
 `KeepArm` register to `0x1`.
 
 Triggers of all available types can be forced from software by writing `0x1` to
-the corresponding `ForceTrig` registers.
+the corresponding `ForceTrig` registers or running the `ForceTrigCmd` command
+(which does just the same).
 
 One may observe the `state` register of each trigger to see if it is in idle,
 armed or otherwise stuck (there is a hysteresis wait state as well).
@@ -163,10 +167,25 @@ the ring buffers).
 There is a injection veto input already implemented but not yet functional
 without an external connection. The veto delay and window length can be set.
 
-#### Trigger Rate
+#### Buffer Readout Rate
 A rate limiter is included in the firmware to avoid extremely high data rates
 when adjusting the trigger conditions, which could lead to a trigger being
 constantly output (if the set condition is always true and `KeepArm` is set).
+
+#### Dummy Triggers for Rate Measurements
+To determine reasonable trigger settings, the whole trigger module including
+all trigger types, veto, etc. is duplicated and its output connected to a pulse
+rate counter. This can be used to check a given trigger configuration during
+actual operations to see if it works as expected or just try out different
+trigger settings before using them for an actual beam abort.
+The related nodes are `RateCounter` and `AbortTrigsRateCount` under the
+`Application` node.
+
+Note that the rate counter is connected to the vetoed and gated output from the
+`AbortTrigs` module, just as the real abort would be. This implies that one
+must make sure to enable the trigger outputs by setting the corresponding
+`TriggerOutEn` registers as well as the overall
+`AbortTrigsRateCount.AbortReqEn` gate.
 
 ## Other Notes
 ### Shutting Down
@@ -180,3 +199,12 @@ Using `cu` with flags as follows works.
 ```sh
 cu --line /dev/ttyUSB0 --speed 115200 --parity=none
 ```
+
+### Ideas for Saving Resources
+Resources on the FPGA are limited. Here is a collection of ideas for maybe
+saving some of them:
+
+1) [x] Consolidate duplicated AxilAsyncs into one async upstream of a crossbar
+2) Reduce DMA AXI interfaces width/clock speed
+3) Reduce data lines for trigger processing from 16 to 14 as the lower ones are
+unused anyways

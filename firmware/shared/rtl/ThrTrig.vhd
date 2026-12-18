@@ -19,6 +19,7 @@ entity ThrTrig is
         COMMON_CLK_G    : boolean                := false;
         DATA_WIDTH_G    : positive range 1 to 32 := 32;
         SAFE_HYST_EN_G  : boolean                := true;  -- Set bounds check for hyst computations
+        TRIG_OUT_STRB_G : boolean                := true;
         NUM_ADDR_BITS_G : positive);  -- Number of AXI-Lite address bits in the Subordinate
     port (
         -- ADC data lines
@@ -41,13 +42,13 @@ architecture rtl of ThrTrig is
     type StateType is (
         IDLE_S,
         ARMD_S,
-        HYST_S);
+        WAIT_S);
 
     type RegType is record
         dat            : slv(DATA_WIDTH_G-1 downto 0);
         thr            : slv(DATA_WIDTH_G-1 downto 0);
         hyst           : slv(DATA_WIDTH_G-1 downto 0);
-        thrHyst        : slv(DATA_WIDTH_G-1 downto 0);
+        thrChk         : slv(DATA_WIDTH_G-1 downto 0);
         dir            : sl;
         hystEn         : sl;
         arm            : sl;
@@ -65,7 +66,7 @@ architecture rtl of ThrTrig is
         dat            => (others => '0'),
         thr            => (others => '0'),
         hyst           => (others => '0'),
-        thrHyst        => (others => '0'),
+        thrChk         => (others => '0'),
         dir            => '0',
         hystEn         => '0',
         arm            => '0',
@@ -134,9 +135,9 @@ begin
         -- Determine the transaction type
         axiSlaveWaitTxn(axilEp, axilAdcWriteMaster, axilAdcReadMaster, v.axilWriteSlave, v.axilReadSlave);
 
-        -------------------------
-        -- Map the read registers
-        -------------------------
+        --------------------
+        -- Map the registers
+        --------------------
 
         axiSlaveRegister (axilEp, x"00", 0, v.thr);  -- Threshold
         axiSlaveRegister (axilEp, x"04", 0, v.hyst);  -- Hysteresis
@@ -181,9 +182,9 @@ begin
                         v.state := IDLE_S;
                         -- Reset arm flag
                         v.arm   := '0';
-                    -- Prepare and move to hysteresis state if enabled.
-                    -- Do not have to bother with hysteresis if keep
-                    -- arm is disabled, so use the else branch here.
+                    -- Prepare and move to hysteresis wait state if enabled.
+                    -- Do not have to bother with hysteresis if keep arm is
+                    -- disabled, so use the else branch here.
                     elsif r.hystEn = '1' then
                         -- Set the threshold we want to wait for being
                         -- crossed in the hysteresis wait state.
@@ -191,42 +192,66 @@ begin
                             if SAFE_HYST_EN_G then
                                 -- Add but prevent underflow
                                 if r.thr >= r.hyst then
-                                    v.thrHyst := r.thr - r.hyst;
+                                    v.thrChk := r.thr - r.hyst;
                                 else
-                                    v.thrHyst := (others => '0');
+                                    v.thrChk := (others => '0');
                                 end if;
                             else
-                                v.thrHyst := r.thr - r.hyst;
+                                v.thrChk := r.thr - r.hyst;
                             end if;
                         else
                             if SAFE_HYST_EN_G then
                                 -- Add but prevent overflow
                                 thrHystExt := ('0' & r.thr) + ('0' & r.hyst);
                                 if thrHystExt(DATA_WIDTH_G) = '1' then
-                                    v.thrHyst := (others => '1');
+                                    v.thrChk := (others => '1');
                                 else
-                                    v.thrHyst := thrHystExt(DATA_WIDTH_G-1 downto 0);
+                                    v.thrChk := thrHystExt(DATA_WIDTH_G-1 downto 0);
                                 end if;
                             else
-                                v.thrHyst := r.thr + r.hyst;
+                                v.thrChk := r.thr + r.hyst;
                             end if;
                         end if;
                         -- Set next state
-                        v.state := HYST_S;
+                        v.state := WAIT_S;
+                    -- When strobed trigger output enabled, move to the wait
+                    -- state and hold off another trigger until we are under
+                    -- the threshold again.
+                    -- Otherwise, we stay in this state, which automatically
+                    -- leads to the trigger being set again every cycle while
+                    -- we are over the threshold, i.e. giving a high signal
+                    -- until we are below the threshold again.
+                    elsif TRIG_OUT_STRB_G then
+                        -- Hysteresis case is handled in branch above. This
+                        -- branch is only taken when hysteresis is disabled.
+                        v.thrChk := r.thr;
+                        -- Set next state
+                        v.state  := WAIT_S;
                     end if;
                 end if;
 
-            when HYST_S =>
+            when WAIT_S =>
                 -- Return to idle if user de-asserts arm flag.
                 if r.arm = '0' then
                     v.state := IDLE_S;
                     -- Reset arm flag
                     v.arm   := '0';
-                elsif ((r.dir = '0') and (r.dat <= r.thrHyst)) or
-                    ((r.dir = '1') and (r.dat >= r.thrHyst)) then
+                elsif ((r.dir = '0') and (r.dat <= r.thrChk)) or
+                    ((r.dir = '1') and (r.dat >= r.thrChk)) then
                     -- This state is only reachable when keep arm is
                     -- set so in any case return to the armed state.
                     v.state := ARMD_S;
+                -- When non-strobed trigger output is enabled, keep the trigger
+                -- output high until moving back to a different state.
+                -- Otherwise the signal won't stay high if the wait state is
+                -- entered due to enabled hysteresis.
+                -- Do this only when not returning to make the pulse go back
+                -- low at the same relative timing to the data value change as
+                -- it would do for the case with no strobed output as well as
+                -- no hysteresis (there we do not move to wait state so take
+                -- one cycle less).
+                elsif not TRIG_OUT_STRB_G then
+                    v.trig := '1';
                 end if;
 
         end case;
