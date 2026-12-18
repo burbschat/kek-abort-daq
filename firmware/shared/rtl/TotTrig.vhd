@@ -19,6 +19,7 @@ entity TotTrig is
         COMMON_CLK_G    : boolean                := false;
         DATA_WIDTH_G    : positive range 1 to 32 := 32;
         SAFE_HYST_EN_G  : boolean                := true;  -- Set bounds check for hyst computations
+        TRIG_OUT_STRB_G : boolean                := true;
         NUM_ADDR_BITS_G : positive);  -- Number of AXI-Lite address bits in the Subordinate
     port (
         -- ADC data lines
@@ -41,7 +42,8 @@ architecture rtl of TotTrig is
     type StateType is (
         IDLE_S,
         ARMD_S,
-        CNT_S);
+        CNT_S,
+        WAIT_S);
 
     type RegType is record
         dat            : slv(DATA_WIDTH_G-1 downto 0);
@@ -117,6 +119,7 @@ begin
         variable v          : RegType;
         variable axilEp     : AxiLiteEndPointType;
         variable thrHystExt : slv(DATA_WIDTH_G downto 0);
+        variable retThrCrs  : boolean := false;
     begin
 
         -- Latch the current value
@@ -156,6 +159,11 @@ begin
         axiSlaveDefault(axilEp, v.axilWriteSlave, v.axilReadSlave, AXI_RESP_DECERR_C);
 
         ----------------------------------------------------------------------
+
+        -- Helper boolean variable to check if currently set return threshold
+        -- has been crossed (used in multiple of the states).
+        retThrCrs := ((r.dir = '0') and (r.dat <= r.thrTotChk)) or
+                     ((r.dir = '1') and (r.dat >= r.thrTotChk));
 
         -- Trigger FSM
         case r.state is
@@ -226,15 +234,16 @@ begin
                     v.state := IDLE_S;
                     -- Reset arm flag
                     v.arm   := '0';
-                elsif ((r.dir = '0') and (r.dat <= r.thrTotChk)) or
-                    ((r.dir = '1') and (r.dat >= r.thrTotChk)) then
-                    -- If signal below threshold (possibly with hysteresis),
-                    -- abort TOT count and return to armed state.
+                -- If signal below threshold (possibly with hysteresis), abort
+                -- TOT count and return to armed state.
+                elsif retThrCrs then
                     v.state := ARMD_S;
                 -- Trigger case comes last to make any abort condition
                 -- take precedence (as a convention).
                 elsif r.cnt = 0 then
-                    -- Strobe trigger output if counter reaches zero
+                    -- Set trigger output if counter reaches zero
+                    -- Wheter this is a strobe or not depends on the value of
+                    -- TRIG_OUT_STRB_G.
                     v.trig := '1';
 
                     -- Return to idle state if keep arm is disabled,
@@ -245,12 +254,40 @@ begin
                         v.arm   := '0';
                     else
                         -- Move back to armed state if should stay armed
-                        v.state := ARMD_S;
+                        -- If already below the threshold (possibly with
+                        -- hysteresis), immediately move back to the armed
+                        -- state. Otherwise, move to the wait state and wait
+                        -- until we are below the threshold, then return to
+                        -- armed state.
+                        if retThrCrs then
+                            v.state := ARMD_S;
+                        else
+                            v.state := WAIT_S;
+                        end if;
                     end if;
                 end if;
 
                 -- Decrement TOT counter
                 v.cnt := r.cnt - 1;
+
+            when WAIT_S =>
+                -- When non-strobed trigger output is enabled, keep the trigger
+                -- output high until moving back to a different state.
+                if not TRIG_OUT_STRB_G then
+                    v.trig := '1';
+                end if;
+                -- Return to idle if user de-asserts arm flag.
+                if r.arm = '0' then
+                    v.state := IDLE_S;
+                    -- Reset arm flag
+                    v.arm   := '0';
+                -- If signal below threshold (possibly with hysteresis),
+                -- abort move back to armed state. The wait state cannot be
+                -- reached if auto re-arm is disabled, so we never have to
+                -- return to idle here.
+                elsif retThrCrs then
+                    v.state := ARMD_S;
+                end if;
 
         end case;
 
