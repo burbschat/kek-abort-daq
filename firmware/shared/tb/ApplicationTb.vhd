@@ -127,9 +127,6 @@ begin
 
         wait for 50 ns;  -- First write does not register immediately after reset...
 
-        -- Test register (first register in the application)
-        axiLiteBusSimRead (appClk, axilReadMaster, axilReadSlave, x"6000_0000", debugData, true);
-
         -- Attempt write to chMask register
         axiLiteBusSimWrite (appClk, axilWriteMaster, axilWriteSlave, x"6400_0000", x"0000_0003", true);
         -- Readback for confirmation

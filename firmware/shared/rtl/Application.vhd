@@ -60,14 +60,13 @@ architecture mapping of Application is
     -- and run the trigger modules etc. with COMMON_CLK_G true completely on
     -- the data clock. This should automatically bypass the async stuff so one
     -- does not have to remove the asyncs at all, just set the generic.
-    constant NUM_AXIL_MASTERS_C       : natural := 8;
-    constant AXIL_TEST_INDEX_C        : natural := 0;
-    constant AXIL_RING_INDEX_BASE_C   : natural := 1;  -- Must accomodate NUM_ADC_CH_C channels, so next is 1 + NUM_ADC_CH_C
-    constant AXIL_REVSIG_CTRL_INDEX_C : natural := 3;
-    constant AXIL_TRIGS_INDEX_C       : natural := 4;
-    constant AXIL_TRIGS_RTCNT_INDEX_C : natural := 5;
-    constant AXIL_RTCNT_INDEX_C       : natural := 6;
-    constant AXIL_RATE_LIMIT_INDEX_C  : natural := 7;
+    constant NUM_AXIL_MASTERS_C       : natural := 7;
+    constant AXIL_RING_INDEX_BASE_C   : natural := 0;  -- Must accomodate NUM_ADC_CH_C channels, so next is 1 + NUM_ADC_CH_C
+    constant AXIL_REVSIG_CTRL_INDEX_C : natural := 2;
+    constant AXIL_TRIGS_INDEX_C       : natural := 3;
+    constant AXIL_TRIGS_RTCNT_INDEX_C : natural := 4;
+    constant AXIL_RTCNT_INDEX_C       : natural := 5;
+    constant AXIL_RATE_LIMIT_INDEX_C  : natural := 6;
 
     constant AXIL_CONFIG_C : AxiLiteCrossbarMasterConfigArray(NUM_AXIL_MASTERS_C-1 downto 0) :=
         genAxiLiteConfig(NUM_AXIL_MASTERS_C, AXIL_BASE_ADDR_G, BASE_BOT_C, NUM_ADDR_BITS_C);
@@ -120,19 +119,6 @@ begin
             mAxiWriteSlaves     => axilWriteSlaves,
             mAxiReadMasters     => axilReadMasters,
             mAxiReadSlaves      => axilReadSlaves);
-
-    -----------------
-    -- Test Registers
-    -----------------
-
-    U_REG_STATIC : entity axi_soc_7000_core.AxiTestRegister
-        port map(
-            axilClk         => axilClk,
-            axilRst         => axilRst,
-            axilReadMaster  => axilReadMasters(AXIL_TEST_INDEX_C),
-            axilReadSlave   => axilReadSlaves(AXIL_TEST_INDEX_C),
-            axilWriteMaster => axilWriteMasters(AXIL_TEST_INDEX_C),
-            axilWriteSlave  => axilWriteSlaves(AXIL_TEST_INDEX_C));
 
     -------
     -- LEDs

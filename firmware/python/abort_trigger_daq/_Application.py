@@ -8,10 +8,8 @@ class Application(pr.Device):
     def __init__(self, n_adc_channels, clkFreq=125.0e6, **kwargs):
         super().__init__(**kwargs)
 
-        self.add(app.TestRegister(name="TestRegister", offset=0x0, hidden=False))
-
         offset_increment = 0x0100_0000
-        offset = offset_increment
+
         for i in range(n_adc_channels):
             self.add(axi.AxiStreamRingBuffer(name=f"AxiStreamRingBuffer[{i}]", offset=offset, hidden=False))
             offset += offset_increment
