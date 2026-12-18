@@ -54,12 +54,6 @@ architecture mapping of Application is
     constant NUM_ADC_CH_C       : natural                            := 2;
     constant ADC_TDEST_ROUTES_C : Slv8Array(NUM_ADC_CH_C-1 downto 0) := (0 => x"00", 1 => x"01");
 
-    -- Note: A lot of modules instantiated here have internal AxilAsyncs to
-    -- sync over to the data clock. If this module uses too many resources,
-    -- consider putting a singla async + crossbar downstream of it here instead
-    -- and run the trigger modules etc. with COMMON_CLK_G true completely on
-    -- the data clock. This should automatically bypass the async stuff so one
-    -- does not have to remove the asyncs at all, just set the generic.
     constant NUM_AXIL_MASTERS_C       : natural := 7;
     constant AXIL_RING_INDEX_BASE_C   : natural := 0;  -- Must accomodate NUM_ADC_CH_C channels, so next is 1 + NUM_ADC_CH_C
     constant AXIL_REVSIG_CTRL_INDEX_C : natural := 2;
@@ -71,10 +65,18 @@ architecture mapping of Application is
     constant AXIL_CONFIG_C : AxiLiteCrossbarMasterConfigArray(NUM_AXIL_MASTERS_C-1 downto 0) :=
         genAxiLiteConfig(NUM_AXIL_MASTERS_C, AXIL_BASE_ADDR_G, BASE_BOT_C, NUM_ADDR_BITS_C);
 
-    signal axilReadMasters  : AxiLiteReadMasterArray(NUM_AXIL_MASTERS_C-1 downto 0);
-    signal axilReadSlaves   : AxiLiteReadSlaveArray(NUM_AXIL_MASTERS_C-1 downto 0)  := (others => AXI_LITE_READ_SLAVE_EMPTY_DECERR_C);
-    signal axilWriteMasters : AxiLiteWriteMasterArray(NUM_AXIL_MASTERS_C-1 downto 0);
-    signal axilWriteSlaves  : AxiLiteWriteSlaveArray(NUM_AXIL_MASTERS_C-1 downto 0) := (others => AXI_LITE_WRITE_SLAVE_EMPTY_DECERR_C);
+    signal axilAdcReadMasters  : AxiLiteReadMasterArray(NUM_AXIL_MASTERS_C-1 downto 0);
+    signal axilAdcReadSlaves   : AxiLiteReadSlaveArray(NUM_AXIL_MASTERS_C-1 downto 0)  := (others => AXI_LITE_READ_SLAVE_EMPTY_DECERR_C);
+    signal axilAdcWriteMasters : AxiLiteWriteMasterArray(NUM_AXIL_MASTERS_C-1 downto 0);
+    signal axilAdcWriteSlaves  : AxiLiteWriteSlaveArray(NUM_AXIL_MASTERS_C-1 downto 0) := (others => AXI_LITE_WRITE_SLAVE_EMPTY_DECERR_C);
+
+    -- AXI-Lite but synchronized to the adc clock domain
+    signal axilAdcReadMaster  : AxiLiteReadMasterType;
+    signal axilAdcReadSlave   : AxiLiteReadSlaveType  := AXI_LITE_READ_SLAVE_EMPTY_DECERR_C;
+    signal axilAdcWriteMaster : AxiLiteWriteMasterType;
+    signal axilAdcWriteSlave  : AxiLiteWriteSlaveType := AXI_LITE_WRITE_SLAVE_EMPTY_DECERR_C;
+
+    signal axilAdcRst : sl := '0';
 
     -- Axi stream for ring buffers
     signal axisMasters : AxiStreamMasterArray(NUM_ADC_CH_C-1 downto 0) := (others => AXI_STREAM_MASTER_INIT_C);
@@ -98,6 +100,47 @@ architecture mapping of Application is
 
 begin
 
+    -----------------
+    -- AXI-Lite Async
+    -----------------
+    -- Put one async here as literally ALL of the modules instantiated below do
+    -- require axi-lite on the adc clock domain, and each of them having its
+    -- own async wastes resources (which are limited on the tiny zynq...). Run
+    -- the modules with internal async with COMMON_CLK_G true. This should
+    -- automatically bypass the async stuff so one does not have to remove the
+    -- asyncs at all, just set the generic.
+
+    U_RstSync : entity surf.RstSync
+        generic map(
+            TPD_G => TPD_G)
+        port map(
+            clk      => adcClk,
+            asyncRst => axilRst,
+            syncRst  => axilAdcRst);
+
+    U_AxiLiteAsync : entity surf.AxiLiteAsync
+        generic map (
+            TPD_G           => TPD_G,
+            COMMON_CLK_G    => false,
+            -- Not sure if I need all 32 but I had it not work on me with less
+            -- than 32 before so 32 it is for now.
+            NUM_ADDR_BITS_G => 32)
+        port map (
+            -- Slave Interface (axiClk domain)
+            sAxiClk         => axilClk,
+            sAxiClkRst      => axilRst,
+            sAxiReadMaster  => axilReadMaster,
+            sAxiReadSlave   => axilReadSlave,
+            sAxiWriteMaster => axilWriteMaster,
+            sAxiWriteSlave  => axilWriteSlave,
+            -- Master Interface (dspClk domain)
+            mAxiClk         => adcClk,
+            mAxiClkRst      => axilAdcRst,
+            mAxiReadMaster  => axilAdcReadMaster,
+            mAxiReadSlave   => axilAdcReadSlave,
+            mAxiWriteMaster => axilAdcWriteMaster,
+            mAxiWriteSlave  => axilAdcWriteSlave);
+
     --------------------
     -- AXI-Lite Crossbar
     --------------------
@@ -109,16 +152,18 @@ begin
             NUM_MASTER_SLOTS_G => NUM_AXIL_MASTERS_C,
             MASTERS_CONFIG_G   => AXIL_CONFIG_C)
         port map (
-            axiClk              => axilClk,
-            axiClkRst           => axilRst,
-            sAxiWriteMasters(0) => axilWriteMaster,
-            sAxiWriteSlaves(0)  => axilWriteSlave,
-            sAxiReadMasters(0)  => axilReadMaster,
-            sAxiReadSlaves(0)   => axilReadSlave,
-            mAxiWriteMasters    => axilWriteMasters,
-            mAxiWriteSlaves     => axilWriteSlaves,
-            mAxiReadMasters     => axilReadMasters,
-            mAxiReadSlaves      => axilReadSlaves);
+            axiClk              => adcClk,
+            axiClkRst           => axilAdcRst,
+            -- Master, from async, on the adc clock domain
+            sAxiWriteMasters(0) => axilAdcWriteMaster,
+            sAxiWriteSlaves(0)  => axilAdcWriteSlave,
+            sAxiReadMasters(0)  => axilAdcReadMaster,
+            sAxiReadSlaves(0)   => axilAdcReadSlave,
+            -- Slaves, still on the adc clock domain
+            mAxiWriteMasters    => axilAdcWriteMasters,
+            mAxiWriteSlaves     => axilAdcWriteSlaves,
+            mAxiReadMasters     => axilAdcReadMasters,
+            mAxiReadSlaves      => axilAdcReadSlaves);
 
     -------
     -- LEDs
@@ -169,7 +214,7 @@ begin
                 TPD_G               => TPD_G,
                 SYNTH_MODE_G        => SYNTH_MODE_G,
                 MEMORY_TYPE_G       => "block",
-                COMMON_CLK_G        => false,  -- In this design in general axisClk is not same as axilClk (see top module)
+                COMMON_CLK_G        => true,  -- Common clock as one shared async upstream of the crossbar
                 DATA_BYTES_G        => 2,  -- 16 bit (2 byte) per clock from ADC
                 RAM_ADDR_WIDTH_G    => 14,  -- Decides size of the buffer (2**15=32768 words)
                 -- AXI Stream Configurations
@@ -186,10 +231,10 @@ begin
                 -- AXI-Lite interface (axilClk domain)
                 axilClk         => axilClk,
                 axilRst         => axilRst,
-                axilReadMaster  => axilReadMasters(AXIL_RING_INDEX_BASE_C + i),
-                axilReadSlave   => axilReadSlaves(AXIL_RING_INDEX_BASE_C + i),
-                axilWriteMaster => axilWriteMasters(AXIL_RING_INDEX_BASE_C + i),
-                axilWriteSlave  => axilWriteSlaves(AXIL_RING_INDEX_BASE_C + i),
+                axilReadMaster  => axilAdcReadMasters(AXIL_RING_INDEX_BASE_C + i),
+                axilReadSlave   => axilAdcReadSlaves(AXIL_RING_INDEX_BASE_C + i),
+                axilWriteMaster => axilAdcWriteMasters(AXIL_RING_INDEX_BASE_C + i),
+                axilWriteSlave  => axilAdcWriteSlaves(AXIL_RING_INDEX_BASE_C + i),
                 -- AXI-Stream Interface (axisClk domain)
                 axisClk         => axisClk,
                 axisRst         => axisRst,
@@ -226,6 +271,7 @@ begin
         generic map (
             TPD_G              => TPD_G,
             AXIS_CLK_FREQ_G    => DMA_CLK_FREQ_C,
+            COMMON_CLK_G       => true,  -- Common clock as one shared async upstream of the crossbar
             DEFAULT_MAX_RATE_G => 2)    -- 2 Hz (shared between all channels)
         port map (
             -- AXI Stream Interface (axisClk domain)
@@ -238,10 +284,10 @@ begin
             -- AXI-Lite Interface (axilClk domain)
             axilClk         => axilClk,
             axilRst         => axilRst,
-            axilReadMaster  => axilReadMasters(AXIL_RATE_LIMIT_INDEX_C),
-            axilReadSlave   => axilReadSlaves(AXIL_RATE_LIMIT_INDEX_C),
-            axilWriteMaster => axilWriteMasters(AXIL_RATE_LIMIT_INDEX_C),
-            axilWriteSlave  => axilWriteSlaves(AXIL_RATE_LIMIT_INDEX_C));
+            axilReadMaster  => axilAdcReadMasters(AXIL_RATE_LIMIT_INDEX_C),
+            axilReadSlave   => axilAdcReadSlaves(AXIL_RATE_LIMIT_INDEX_C),
+            axilWriteMaster => axilAdcWriteMasters(AXIL_RATE_LIMIT_INDEX_C),
+            axilWriteSlave  => axilAdcWriteSlaves(AXIL_RATE_LIMIT_INDEX_C));
 
     ----------------------
     -- Abort Trigger Logic
@@ -249,7 +295,7 @@ begin
 
     U_RevSigCtrl : entity work.RevSigCtrl
         generic map(
-            CLOCK_FREQ_G => ADC_CLK_FREQ_C,
+            COMMON_CLK_G => true,  -- Common clock as one shared async upstream of the crossbar
             TPD_G        => TPD_G)
         port map(
             clk             => adcClk,
@@ -260,10 +306,10 @@ begin
             -- AXI-Lite Interface
             axilClk         => axilClk,
             axilRst         => axilRst,
-            axilReadMaster  => axilReadMasters(AXIL_REVSIG_CTRL_INDEX_C),
-            axilReadSlave   => axilReadSlaves(AXIL_REVSIG_CTRL_INDEX_C),
-            axilWriteMaster => axilWriteMasters(AXIL_REVSIG_CTRL_INDEX_C),
-            axilWriteSlave  => axilWriteSlaves(AXIL_REVSIG_CTRL_INDEX_C));
+            axilReadMaster  => axilAdcReadMasters(AXIL_REVSIG_CTRL_INDEX_C),
+            axilReadSlave   => axilAdcReadSlaves(AXIL_REVSIG_CTRL_INDEX_C),
+            axilWriteMaster => axilAdcWriteMasters(AXIL_REVSIG_CTRL_INDEX_C),
+            axilWriteSlave  => axilAdcWriteSlaves(AXIL_REVSIG_CTRL_INDEX_C));
 
     ----------------------
     -- Abort Trigger Logic
@@ -272,7 +318,7 @@ begin
     U_AbortTrigs : entity work.AbortTrigs
         generic map(
             TPD_G            => TPD_G,
-            COMMON_CLK_G     => false,
+            COMMON_CLK_G     => true,  -- Common clock as one shared async upstream of the crossbar
             AXIL_BASE_ADDR_G => AXIL_CONFIG_C(AXIL_TRIGS_INDEX_C).baseAddr,
             -- Must use all 32 address bits here as there is crossbar stuff
             -- downstream of the async which seems to require all actually used
@@ -300,10 +346,10 @@ begin
             -- AXI-Lite Interface (axilClk domain)
             axilClk         => axilClk,
             axilRst         => axilRst,
-            axilWriteMaster => axilWriteMasters(AXIL_TRIGS_INDEX_C),
-            axilWriteSlave  => axilWriteSlaves(AXIL_TRIGS_INDEX_C),
-            axilReadMaster  => axilReadMasters(AXIL_TRIGS_INDEX_C),
-            axilReadSlave   => axilReadSlaves(AXIL_TRIGS_INDEX_C));
+            axilWriteMaster => axilAdcWriteMasters(AXIL_TRIGS_INDEX_C),
+            axilWriteSlave  => axilAdcWriteSlaves(AXIL_TRIGS_INDEX_C),
+            axilReadMaster  => axilAdcReadMasters(AXIL_TRIGS_INDEX_C),
+            axilReadSlave   => axilAdcReadSlaves(AXIL_TRIGS_INDEX_C));
 
     -- Connect abort trigger output port
     abortReq <= abortTrig;
@@ -315,7 +361,7 @@ begin
     U_AbortTrigsRtCnt : entity work.AbortTrigs
         generic map(
             TPD_G            => TPD_G,
-            COMMON_CLK_G     => false,
+            COMMON_CLK_G     => true,  -- Common clock as one shared async upstream of the crossbar
             AXIL_BASE_ADDR_G => AXIL_CONFIG_C(AXIL_TRIGS_RTCNT_INDEX_C).baseAddr,
             NUM_ADDR_BITS_G  => 32)
         port map(
@@ -332,10 +378,10 @@ begin
             -- AXI-Lite Interface (axilClk domain)
             axilClk         => axilClk,
             axilRst         => axilRst,
-            axilWriteMaster => axilWriteMasters(AXIL_TRIGS_RTCNT_INDEX_C),
-            axilWriteSlave  => axilWriteSlaves(AXIL_TRIGS_RTCNT_INDEX_C),
-            axilReadMaster  => axilReadMasters(AXIL_TRIGS_RTCNT_INDEX_C),
-            axilReadSlave   => axilReadSlaves(AXIL_TRIGS_RTCNT_INDEX_C));
+            axilWriteMaster => axilAdcWriteMasters(AXIL_TRIGS_RTCNT_INDEX_C),
+            axilWriteSlave  => axilAdcWriteSlaves(AXIL_TRIGS_RTCNT_INDEX_C),
+            axilReadMaster  => axilAdcReadMasters(AXIL_TRIGS_RTCNT_INDEX_C),
+            axilReadSlave   => axilAdcReadSlaves(AXIL_TRIGS_RTCNT_INDEX_C));
 
     -- Count trigger rate of the trigger output after any trigger selection
     -- logic and the veto in AbortTrigs. We want to duplicate the exact same
@@ -344,7 +390,7 @@ begin
     U_TrigRtCnt : entity work.PlsRtCnt
         generic map(
             TPD_G           => TPD_G,
-            COMMON_CLK_G    => false,
+            COMMON_CLK_G    => true,  -- Common clock as one shared async upstream of the crossbar
             NUM_ADDR_BITS_G => 32)
         port map(
             -- ADC data lines
@@ -355,9 +401,9 @@ begin
             -- AXI-Lite Interface (axilClk domain)
             axilClk         => axilClk,
             axilRst         => axilRst,
-            axilWriteMaster => axilWriteMasters(AXIL_RTCNT_INDEX_C),
-            axilWriteSlave  => axilWriteSlaves(AXIL_RTCNT_INDEX_C),
-            axilReadMaster  => axilReadMasters(AXIL_RTCNT_INDEX_C),
-            axilReadSlave   => axilReadSlaves(AXIL_RTCNT_INDEX_C));
+            axilWriteMaster => axilAdcWriteMasters(AXIL_RTCNT_INDEX_C),
+            axilWriteSlave  => axilAdcWriteSlaves(AXIL_RTCNT_INDEX_C),
+            axilReadMaster  => axilAdcReadMasters(AXIL_RTCNT_INDEX_C),
+            axilReadSlave   => axilAdcReadSlaves(AXIL_RTCNT_INDEX_C));
 
 end mapping;
