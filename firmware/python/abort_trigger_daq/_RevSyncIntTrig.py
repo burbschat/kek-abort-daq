@@ -130,6 +130,30 @@ class RevSyncIntTrig(pr.Device):
             )
         )
 
+        self.add(
+            pr.RemoteVariable(
+                name="TrigOutEn",
+                description="Trigger output signal enable",
+                offset=0x04,
+                bitOffset=4,
+                bitSize=1,
+                mode="RW",
+                hidden=False,
+            )
+        )
+
+        self.add(
+            pr.RemoteVariable(
+                name="ThrCrsOutEn",
+                description="Threshold crossed output signal enable",
+                offset=0x04,
+                bitOffset=5,
+                bitSize=1,
+                mode="RW",
+                hidden=False,
+            )
+        )
+
         # ------------------------------------------------------------------
         # Read-only vector registers
         # ------------------------------------------------------------------

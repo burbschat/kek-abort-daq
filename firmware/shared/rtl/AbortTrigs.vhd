@@ -33,9 +33,10 @@ entity AbortTrigs is
         -- Should have window and delay setting.
         injSig          : in  sl;
         -- Trigger output
-        abortTrig       : out sl;
+        abortReqRaw     : out sl;       -- Immediate, no veto, after out enable
+        abortReqVet     : out sl;  -- Immediate, with veto, after out enable
         -- Trigger output (delayed)
-        abortTrigDlyd   : out sl;
+        abortTrigDlyd   : out sl;       -- Delayed, no veto, before out enable (i.e. always output)
         -- AXI-Lite Interface (axilClk domain)
         axilClk         : in  sl;
         axilRst         : in  sl := '0';
@@ -78,8 +79,9 @@ architecture mapping of AbortTrigs is
         := (others => AXI_LITE_WRITE_SLAVE_EMPTY_DECERR_C);
 
     type RegType is record
-        enMask          : slv(NUM_TRIG_TYPES_C-1 downto 0);
-        chMask          : slv(NUM_CH_C-1 downto 0);
+        -- enMask          : slv(NUM_TRIG_TYPES_C-1 downto 0);
+        -- chMask          : slv(NUM_CH_C-1 downto 0);
+        abortReqEn      : sl;           -- Enable abort request outputs
         injSig          : sl;
         injSigDly       : slv(31 downto 0);  -- Initial delay from injSig until veto window
         injSigDlyCnt    : slv(31 downto 0);  -- Counter to measure time for injSig delay
@@ -97,8 +99,9 @@ architecture mapping of AbortTrigs is
     end record RegType;
 
     constant REG_INIT_C : RegType := (
-        enMask          => (others => '0'),
-        chMask          => (others => '0'),
+        -- enMask          => (others => '0'),
+        -- chMask          => (others => '0'),
+        abortReqEn      => '0',
         injSig          => '0',
         injSigDly       => (others => '0'),
         injSigDlyCnt    => (others => '0'),
@@ -118,7 +121,9 @@ architecture mapping of AbortTrigs is
     signal rin : RegType;
 
     -- Internal signal for abort trigger
-    signal abortTrigInt : sl := '0';
+    signal abortTrigRawInt    : sl := '0';
+    -- Internal signal for abort trigger after veto
+    signal abortTrigIntVetInt : sl := '0';
 
     -- AXI-Lite but synchronized to the adc clock domain
     signal axilAdcReadMaster  : AxiLiteReadMasterType;
@@ -296,16 +301,12 @@ begin
     -- Enable mask idx 0: Threshold trigger
     -- Enable mask idx 1: Time-over-threshold trigger
     -- Enable mask idx 2: Revolution signal synchronized integral trigger
-    abortTrigInt <= (
-        (uOr(thrTrigs and r.chMask) and r.enMask(0))
-        or
-        (uOr(totTrigs and r.chMask) and r.enMask(1))
-        or
-        (uOr(revSyncTrigs and r.chMask) and r.enMask(2))
-        ) and not (r.injVetActive and r.injVetEn);  -- Apply the veto if enabled
+    abortTrigRawInt    <= (uOr(thrTrigs) or uOr(totTrigs) or uOr(revSyncTrigs));
+    abortTrigIntVetInt <= abortTrigRawInt and not (r.injVetActive and r.injVetEn);  -- Apply the veto if enabled
 
-    -- Assign to output port
-    abortTrig <= abortTrigInt;
+    -- Assign to output port but gate with the enable flag
+    abortReqRaw <= abortTrigRawInt and r.abortReqEn;
+    abortReqVet <= abortTrigIntVetInt and r.abortReqEn;
 
     -------------------------------
     -- Registers and Injection Veto
@@ -313,7 +314,7 @@ begin
 
     comb : process (axilAdcReadMasters(AXIL_REG_INDEX),
                     axilAdcWriteMasters(AXIL_REG_INDEX),
-                    r, axilAdcRst, injSig, abortTrigInt) is
+                    r, axilAdcRst, injSig, abortTrigRawInt) is
         variable v      : RegType;
         variable axilEp : AxiLiteEndPointType;
     begin
@@ -362,7 +363,7 @@ begin
         -- Ignore triggers while counting to avoid reset again before trigger
         -- output situation. This means that triggers are ignored here if the
         -- rate is too high.
-        if (abortTrigInt = '1') and (r.trigDlyCntRun = '0') then
+        if (abortTrigRawInt = '1') and (r.trigDlyCntRun = '0') then
             v.trigDlyCnt    := (others => '0');
             v.trigDlyCntRun := '1';
         elsif (r.trigDlyCntRun = '1') then
@@ -391,8 +392,8 @@ begin
         -- Map the read registers
         -------------------------
 
-        axiSlaveRegister (axilEp, x"00", 0, v.enMask);  -- Trigger type enable mask
-        axiSlaveRegister (axilEp, x"04", 0, v.chMask);  -- Channel enable mask
+        -- axiSlaveRegister (axilEp, x"00", 0, v.enMask);  -- Trigger type enable mask
+        -- axiSlaveRegister (axilEp, x"04", 0, v.chMask);  -- Channel enable mask
         axiSlaveRegisterR(axilEp, x"08", 0, v.injSig);  -- Injection signal input readback
         axiSlaveRegisterR(axilEp, x"08", 1, v.injSigDlyCntRun);  -- Injection signal delay counter running flag readback
         axiSlaveRegisterR(axilEp, x"08", 2, v.injVetActive);  -- Injection veto active readback
@@ -402,6 +403,7 @@ begin
         axiSlaveRegister (axilEp, x"14", 0, v.injVetWndLen);  -- Injection veto window length
         axiSlaveRegisterR(axilEp, x"18", 0, v.injVetWndCnt);  -- Injection veto window length counter readback
         axiSlaveRegister (axilEp, x"1C", 0, v.injVetEn);  -- Injection veto enable (i.e. actually veto the trigger outputs)
+        axiSlaveRegister (axilEp, x"1C", 1, v.abortReqEn);  -- Abort request outputs enable
         axiSlaveRegister (axilEp, x"20", 0, v.trigDly);  -- Delay to apply to delayed version of trigger output
         axiSlaveRegisterR(axilEp, x"24", 0, v.trigDlyCnt);  -- Count for delayed version of trigger output
 

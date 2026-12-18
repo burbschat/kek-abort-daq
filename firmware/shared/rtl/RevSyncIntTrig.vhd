@@ -79,6 +79,8 @@ architecture rtl of RevSyncIntTrig is
         wndCntAtThrCrs     : slv(31 downto 0);  -- Counter value latched at time of threshold crossing
         wndCntAtThrCrsLchd : sl;  -- Counter value at time of threshold crossing latched flag
         trig               : sl;  -- Trigger output synchronized to the deadline
+        trigOutEn          : sl;
+        thrCrsOutEn        : sl;
         forceTrig          : sl;        -- Force trigger outpt (for testing)
         state              : StateType;         -- FSM state
         stateReg           : slv(7 downto 0);   -- FSM state mapped to slv
@@ -109,6 +111,8 @@ architecture rtl of RevSyncIntTrig is
         wndCntAtThrCrs     => (others => '0'),
         wndCntAtThrCrsLchd => '0',
         trig               => '0',
+        trigOutEn          => '0',
+        thrCrsOutEn        => '0',
         forceTrig          => '0',
         state              => IDLE_S,
         stateReg           => (others => '0'),
@@ -351,6 +355,8 @@ begin
         axiSlaveRegister (axilEp, x"04", 1, v.keepArm);
         axiSlaveRegister (axilEp, x"04", 2, v.forceThrCrs);
         axiSlaveRegister (axilEp, x"04", 3, v.forceTrig);
+        axiSlaveRegister (axilEp, x"04", 4, v.trigOutEn);  -- Trigger signal output enable
+        axiSlaveRegister (axilEp, x"04", 5, v.thrCrsOutEn);  -- Threshold crossed signal output enable
 
         -- Read only vector registers
         axiSlaveRegisterR(axilEp, x"08", 0, r.revSigDlyCnt);
@@ -406,8 +412,8 @@ begin
         -- Outputs
         axilAdcWriteSlave <= r.axilWriteSlave;
         axilAdcReadSlave  <= r.axilReadSlave;
-        trigOut           <= r.trig;
-        thrCrsOut         <= r.thrCrs;
+        trigOut           <= (r.trig and r.trigOutEn);  -- Output signal only if output enabled
+        thrCrsOut         <= (r.thrCrs and r.thrCrsOutEn);  -- Output signal only if output enabled
 
         -- Synchronous Reset
         if adcRst = '1' then

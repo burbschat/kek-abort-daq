@@ -14,7 +14,7 @@ set_clock_groups -asynchronous \
 
 # Application specific ports (bank 35, 3.3V logic), routed to headers on the
 # side of the board (can be used with a daughter board/hat).
-set_property -dict { PACKAGE_PIN G17 IOSTANDARD LVCMOS33 } [get_ports { abortReq }] # DIO0_P
-set_property -dict { PACKAGE_PIN G18 IOSTANDARD LVCMOS33 } [get_ports { revSig }] # DIO0_N
-set_property -dict { PACKAGE_PIN H16 IOSTANDARD LVCMOS33 } [get_ports { injSig }] # DIO1_P
-set_property -dict { PACKAGE_PIN H17 IOSTANDARD LVCMOS33 } [get_ports { extTrig }] # DIO1_N
+set_property -dict { PACKAGE_PIN G17 IOSTANDARD LVCMOS33 } [get_ports { abortReq }] # DIO5_P
+set_property -dict { PACKAGE_PIN G18 IOSTANDARD LVCMOS33 } [get_ports { revSig }] # DIO6_P
+set_property -dict { PACKAGE_PIN H16 IOSTANDARD LVCMOS33 } [get_ports { injSig }] # DIO0_P
+set_property -dict { PACKAGE_PIN H17 IOSTANDARD LVCMOS33 } [get_ports { abortSig }] # DIO1_P

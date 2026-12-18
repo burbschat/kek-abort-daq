@@ -88,7 +88,7 @@ architecture mapping of Application is
 
     signal count : slv(31 downto 0) := (others => '0');
 
-    signal abortTrig     : sl := '0';
+    signal abortTrigVet  : sl := '0';
     signal abortTrigDlyd : sl := '0';
     signal buffTrig      : sl := '0';
 
@@ -340,7 +340,8 @@ begin
             -- Injection signal input (use for veto)
             injSig          => injSig,
             -- Trigger output
-            abortTrig       => abortTrig,
+            abortReqRaw     => open,
+            abortReqVet     => abortTrigVet,
             -- Trigger output (delayed)
             abortTrigDlyd   => abortTrigDlyd,
             -- AXI-Lite Interface (axilClk domain)
@@ -352,7 +353,7 @@ begin
             axilReadSlave   => axilAdcReadSlaves(AXIL_TRIGS_INDEX_C));
 
     -- Connect abort trigger output port
-    abortReq <= abortTrig;
+    abortReq <= abortTrigVet;
 
     --------------------------------------------------
     -- Duplicate Abort Trigger Logic for Rate Counting
@@ -374,7 +375,10 @@ begin
             -- Injection signal input (use for veto)
             injSig          => injSig,
             -- Trigger output
-            abortTrig       => abortTrigRtCnt,
+            abortReqRaw     => open,
+            abortReqVet     => abortTrigRtCnt,
+            -- Trigger output (delayed)
+            abortTrigDlyd   => open,
             -- AXI-Lite Interface (axilClk domain)
             axilClk         => axilClk,
             axilRst         => axilRst,

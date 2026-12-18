@@ -119,6 +119,18 @@ class ThrTrig(pr.Device):
 
         self.add(
             pr.RemoteVariable(
+                name="TriggerOutEn",
+                description="Trigger output signal enable",
+                offset=0x08,
+                bitOffset=6,
+                bitSize=1,
+                mode="RW",
+                hidden=False,
+            )
+        )
+
+        self.add(
+            pr.RemoteVariable(
                 name="stateReg",
                 description="Register indicating the state of the trigger FSM",
                 offset=0x0C,

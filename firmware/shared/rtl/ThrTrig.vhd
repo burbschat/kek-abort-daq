@@ -55,6 +55,7 @@ architecture rtl of ThrTrig is
         keepArm        : sl;
         forceTrig      : sl;
         trig           : sl;
+        trigOutEn      : sl;
         state          : StateType;
         stateReg       : slv(7 downto 0);
         axilReadSlave  : AxiLiteReadSlaveType;
@@ -72,6 +73,7 @@ architecture rtl of ThrTrig is
         keepArm        => '0',
         forceTrig      => '0',
         trig           => '0',
+        trigOutEn      => '0',
         state          => IDLE_S,
         stateReg       => (others => '0'),
         axilReadSlave  => AXI_LITE_READ_SLAVE_INIT_C,
@@ -145,6 +147,7 @@ begin
         axiSlaveRegister (axilEp, x"08", 3, v.keepArm);  -- Set to keep armed after triggered
         axiSlaveRegister (axilEp, x"08", 4, v.forceTrig);  -- Force trigger from software
         axiSlaveRegisterR(axilEp, x"08", 5, r.trig);  -- Trigger signal readback
+        axiSlaveRegister (axilEp, x"08", 6, v.trigOutEn);  -- Trigger signal output enable
         axiSlaveRegisterR(axilEp, x"0C", 0, r.stateReg);   -- FSM state
 
         -- Closeout the transaction
@@ -269,7 +272,7 @@ begin
         -- Outputs
         axilAdcWriteSlave <= r.axilWriteSlave;
         axilAdcReadSlave  <= r.axilReadSlave;
-        trigOut           <= r.trig;
+        trigOut           <= (r.trig and r.trigOutEn);  -- Output signal only if output enabled
 
         -- Synchronous Reset
         if adcRst = '1' then

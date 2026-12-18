@@ -38,31 +38,31 @@ class AbortTrigs(pr.Device):
         # )
 
         # Add each bit as a single variable with more intuitive name
-        for i in range(n_trig_types):
-            self.add(
-                pr.RemoteVariable(
-                    name=f"{self._trigger_type_names[i]}En",
-                    description=f"Enable the {self._trigger_type_names[i]} type trigger in the trigger output or chain",
-                    offset=0x0,
-                    bitOffset=i,
-                    bitSize=1,
-                    mode="RW",
-                    hidden=False,
-                )
-            )
+        # for i in range(n_trig_types):
+        #     self.add(
+        #         pr.RemoteVariable(
+        #             name=f"{self._trigger_type_names[i]}En",
+        #             description=f"Enable the {self._trigger_type_names[i]} type trigger in the trigger output or chain",
+        #             offset=0x0,
+        #             bitOffset=i,
+        #             bitSize=1,
+        #             mode="RW",
+        #             hidden=False,
+        #         )
+        #     )
 
-        for i in range(n_adc_channels):
-            self.add(
-                pr.RemoteVariable(
-                    name=f"Ch{i}En",
-                    description=f"Enable channel {i} in the trigger output or chain",
-                    offset=0x4,
-                    bitOffset=i,
-                    bitSize=1,
-                    mode="RW",
-                    hidden=False,
-                )
-            )
+        # for i in range(n_adc_channels):
+        #     self.add(
+        #         pr.RemoteVariable(
+        #             name=f"Ch{i}En",
+        #             description=f"Enable channel {i} in the trigger output or chain",
+        #             offset=0x4,
+        #             bitOffset=i,
+        #             bitSize=1,
+        #             mode="RW",
+        #             hidden=False,
+        #         )
+        #     )
 
         self.add(
             pr.RemoteVariable(
@@ -190,6 +190,18 @@ class AbortTrigs(pr.Device):
                 description="Injection veto enable (to block trigger outputs)",
                 offset=0x1C,
                 bitOffset=0,
+                bitSize=1,
+                mode="RW",
+                hidden=False,
+            )
+        )
+
+        self.add(
+            pr.RemoteVariable(
+                name="AbortReqEn",
+                description="Abort request outputs enable",
+                offset=0x1C,
+                bitOffset=1,
                 bitSize=1,
                 mode="RW",
                 hidden=False,
