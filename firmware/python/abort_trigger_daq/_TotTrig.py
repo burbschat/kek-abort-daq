@@ -11,6 +11,7 @@ class TotTrig(pr.Device):
             0x0: "IDLE",
             0x1: "ARMED",
             0x2: "COUNT",
+            0x3: "WAIT",
         }
 
         self._trigDirectionsEnum = {
