@@ -22,4 +22,10 @@ class Application(pr.Device):
         self.add(app.AbortTrigs(name="AbortTrigs", offset=offset, clkFreq=clkFreq))
         offset += offset_increment
 
+        self.add(app.AbortTrigs(name="AbortTrigsRateCount", offset=offset, clkFreq=clkFreq))
+        offset += offset_increment
+
+        self.add(app.PlsRtCnt(name="RateCounter", offset=offset, clkFreq=clkFreq))
+        offset += offset_increment
+
         self.add(axi.AxiStreamFrameRateLimiter(name="FrameRateLimiter", offset=offset))
