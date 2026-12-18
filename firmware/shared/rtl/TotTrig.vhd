@@ -271,11 +271,6 @@ begin
                 v.cnt := r.cnt - 1;
 
             when WAIT_S =>
-                -- When non-strobed trigger output is enabled, keep the trigger
-                -- output high until moving back to a different state.
-                if not TRIG_OUT_STRB_G then
-                    v.trig := '1';
-                end if;
                 -- Return to idle if user de-asserts arm flag.
                 if r.arm = '0' then
                     v.state := IDLE_S;
@@ -287,6 +282,12 @@ begin
                 -- return to idle here.
                 elsif retThrCrs then
                     v.state := ARMD_S;
+                -- When non-strobed trigger output is enabled, keep the trigger
+                -- output high until moving back to a different state.
+                -- Do not set the signal on the cycle where we return to have
+                -- the signal be low again once we reach the armed state.
+                elsif not TRIG_OUT_STRB_G then
+                    v.trig := '1';
                 end if;
 
         end case;
