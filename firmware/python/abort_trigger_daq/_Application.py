@@ -9,6 +9,7 @@ class Application(pr.Device):
         super().__init__(**kwargs)
 
         offset_increment = 0x0100_0000
+        offset = 0
 
         for i in range(n_adc_channels):
             self.add(axi.AxiStreamRingBuffer(name=f"AxiStreamRingBuffer[{i}]", offset=offset, hidden=False))
