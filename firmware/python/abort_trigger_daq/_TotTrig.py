@@ -108,6 +108,10 @@ class TotTrig(pr.Device):
             )
         )
 
+        @self.command()
+        def ForceTrigCmd():
+            self.ForceTrig.set(1)
+
         self.add(
             pr.RemoteVariable(
                 name="TriggerOut",

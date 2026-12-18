@@ -59,6 +59,10 @@ class PlsRtCnt(pr.Device):
             )
         )
 
+        @self.command()
+        def ClearCountsCmd():
+            self.ClearCounts.set(1)
+
         self.add(
             pr.RemoteVariable(
                 name="SignalCount",
