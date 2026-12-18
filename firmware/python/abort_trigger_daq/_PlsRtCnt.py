@@ -42,7 +42,7 @@ class PlsRtCnt(pr.Device):
                 bitOffset=2,
                 bitSize=1,
                 mode="RW",
-                enum=self._trigStatesEnum,
+                enum=self._edgeDirEnum,
                 hidden=False,
             )
         )
