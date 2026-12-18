@@ -54,14 +54,12 @@ architecture mapping of AbortTrigs is
 
     constant NUM_CH_C         : positive := 2;  -- Two channels
     constant NUM_TRIG_TYPES_C : positive := 3;  -- Three trigger types
-    constant NUM_MON_TYPES_C  : positive := 1;  -- One Monitor type
 
-    constant NUM_AXIL_MASTERS_C           : natural := 1 + NUM_CH_C * (NUM_TRIG_TYPES_C + NUM_MON_TYPES_C); -- 1 + 2 * (3 + 1)  = 9
+    constant NUM_AXIL_MASTERS_C           : natural := 1 + NUM_CH_C * NUM_TRIG_TYPES_C;  -- 1 + 2 * 3  = 7
     constant AXIL_REG_INDEX               : natural := 0;
     constant AXIL_THR_TRIG_INDEX_BASE     : natural := 1;  -- 1 and 2
     constant AXIL_TOT_TRIG_INDEX_BASE     : natural := 3;  -- 3 and 4
     constant AXIL_REVSYNC_TRIG_INDEX_BASE : natural := 5;  -- 5 and 6
-    constant AXIL_TOT_MON_INDEX_BASE      : natural := 7;  -- 7 and 8
 
     constant AXIL_CONFIG_C : AxiLiteCrossbarMasterConfigArray(NUM_AXIL_MASTERS_C-1 downto 0)
         := genAxiLiteConfig(NUM_AXIL_MASTERS_C, AXIL_BASE_ADDR_G, BASE_BOT_C, NUM_ADDR_BITS_C);
@@ -285,29 +283,6 @@ begin
                 axilWriteSlave  => axilAdcWriteSlaves(AXIL_REVSYNC_TRIG_INDEX_BASE+i),
                 axilReadMaster  => axilAdcReadMasters(AXIL_REVSYNC_TRIG_INDEX_BASE+i),
                 axilReadSlave   => axilAdcReadSlaves(AXIL_REVSYNC_TRIG_INDEX_BASE+i)
-                );
-
-        -- TOT monitor with an independent threshold for fake rate studies
-        U_TotMonitor : entity work.TotMonitor
-            generic map(
-                TPD_G           => TPD_G,
-                COMMON_CLK_G    => true,
-                DATA_WIDTH_G    => DATA_WIDTH_C,
-                NUM_ADDR_BITS_G => NUM_ADDR_BITS_C)
-            port map(
-                adcClk          => adcClk,
-                adcRst          => adcRst,
-                adcDat          => adcDat(i),
-                -- Monitor outputs
-                candidateCount  => open, -- Not required for now
-                elapsedCycles   => open, -- Not required for now
-                -- AXI-Lite Interface (here already on adcClk domain)
-                axilClk         => adcClk,
-                axilRst         => axilAdcRst,
-                axilWriteMaster => axilAdcWriteMasters(AXIL_TOT_MON_INDEX_BASE+i),
-                axilWriteSlave  => axilAdcWriteSlaves(AXIL_TOT_MON_INDEX_BASE+i),
-                axilReadMaster  => axilAdcReadMasters(AXIL_TOT_MON_INDEX_BASE+i),
-                axilReadSlave   => axilAdcReadSlaves(AXIL_TOT_MON_INDEX_BASE+i)
                 );
 
     end generate gen_trigs;
