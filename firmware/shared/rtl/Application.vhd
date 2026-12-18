@@ -67,7 +67,7 @@ architecture mapping of Application is
     constant AXIL_TRIGS_INDEX_C       : natural := AXIL_REVSIG_CTRL_INDEX_C + 1;  -- 4
     constant AXIL_TRIGS_RTCNT_INDEX_C : natural := AXIL_REVSIG_CTRL_INDEX_C + 1;  -- 5
     constant AXIL_RTCNT_INDEX_C       : natural := AXIL_TRIGS_RTCNT_INDEX_C + 1;  -- 6
-    constant RATE_LIMIT_INDEX_C       : natural := AXIL_RTCNT_INDEX_C + 1;  -- 7
+    constant AXIL_RATE_LIMIT_INDEX_C  : natural := AXIL_RTCNT_INDEX_C + 1;  -- 7
 
     constant AXIL_CONFIG_C : AxiLiteCrossbarMasterConfigArray(NUM_AXIL_MASTERS_C-1 downto 0) :=
         genAxiLiteConfig(NUM_AXIL_MASTERS_C, AXIL_BASE_ADDR_G, BASE_BOT_C, NUM_ADDR_BITS_C);
@@ -252,10 +252,10 @@ begin
             -- AXI-Lite Interface (axilClk domain)
             axilClk         => axilClk,
             axilRst         => axilRst,
-            axilReadMaster  => axilReadMasters(RATE_LIMIT_INDEX_C),
-            axilReadSlave   => axilReadSlaves(RATE_LIMIT_INDEX_C),
-            axilWriteMaster => axilWriteMasters(RATE_LIMIT_INDEX_C),
-            axilWriteSlave  => axilWriteSlaves(RATE_LIMIT_INDEX_C));
+            axilReadMaster  => axilReadMasters(AXIL_RATE_LIMIT_INDEX_C),
+            axilReadSlave   => axilReadSlaves(AXIL_RATE_LIMIT_INDEX_C),
+            axilWriteMaster => axilWriteMasters(AXIL_RATE_LIMIT_INDEX_C),
+            axilWriteSlave  => axilWriteSlaves(AXIL_RATE_LIMIT_INDEX_C));
 
     ----------------------
     -- Abort Trigger Logic
