@@ -62,12 +62,12 @@ architecture mapping of Application is
     -- does not have to remove the asyncs at all, just set the generic.
     constant NUM_AXIL_MASTERS_C       : natural := 8;
     constant AXIL_TEST_INDEX_C        : natural := 0;
-    constant AXIL_RING_INDEX_BASE_C   : natural := 1;  -- Must accomodate NUM_ADC_CH_C channels
-    constant AXIL_REVSIG_CTRL_INDEX_C : natural := AXIL_RING_INDEX_BASE_C + NUM_ADC_CH_C;  -- 3
-    constant AXIL_TRIGS_INDEX_C       : natural := AXIL_REVSIG_CTRL_INDEX_C + 1;  -- 4
-    constant AXIL_TRIGS_RTCNT_INDEX_C : natural := AXIL_REVSIG_CTRL_INDEX_C + 1;  -- 5
-    constant AXIL_RTCNT_INDEX_C       : natural := AXIL_TRIGS_RTCNT_INDEX_C + 1;  -- 6
-    constant AXIL_RATE_LIMIT_INDEX_C  : natural := AXIL_RTCNT_INDEX_C + 1;  -- 7
+    constant AXIL_RING_INDEX_BASE_C   : natural := 1;  -- Must accomodate NUM_ADC_CH_C channels, so next is 1 + NUM_ADC_CH_C
+    constant AXIL_REVSIG_CTRL_INDEX_C : natural := 3;
+    constant AXIL_TRIGS_INDEX_C       : natural := 4;
+    constant AXIL_TRIGS_RTCNT_INDEX_C : natural := 5;
+    constant AXIL_RTCNT_INDEX_C       : natural := 6;
+    constant AXIL_RATE_LIMIT_INDEX_C  : natural := 7;
 
     constant AXIL_CONFIG_C : AxiLiteCrossbarMasterConfigArray(NUM_AXIL_MASTERS_C-1 downto 0) :=
         genAxiLiteConfig(NUM_AXIL_MASTERS_C, AXIL_BASE_ADDR_G, BASE_BOT_C, NUM_ADDR_BITS_C);
