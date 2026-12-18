@@ -145,8 +145,14 @@ The time over threshold (TOT) can be set using the `TotCountTrig` or `TotUs`
 Technically if TOT is set to zero, this is (or should be) equivalent to the
 threshold trigger.
 
-Use `AbortTrigs.TotMonitor[<channel idx>]` to measure pulse rates at different
-thresholds and TOT settings without affecting the abort trigger.
+#### Dummy Triggers for Rate Measurements
+To determine reasonable trigger settings, the whole trigger module including
+all trigger types, veto, etc. is duplicated and its output connected to a pulse
+rate counter. This can be used to check a given trigger configuration during
+actual operations to see if it works as expected or just try out different
+trigger settings before using them for an actual beam abort.
+The related nodes are `RateCounter` and `AbortTrigsRateCount` under the
+`Application` node.
 
 ##### Revolution Synchronous Integration Trigger
 Considerably more complicated, assumes that a revolution signal is available,
