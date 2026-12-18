@@ -133,9 +133,9 @@ begin
         -- Determine the transaction type
         axiSlaveWaitTxn(axilEp, axilAdcWriteMaster, axilAdcReadMaster, v.axilWriteSlave, v.axilReadSlave);
 
-        -------------------------
-        -- Map the read registers
-        -------------------------
+        --------------------
+        -- Map the registers
+        --------------------
 
         axiSlaveRegister (axilEp, x"00", 0, v.thr);  -- Threshold
         axiSlaveRegister (axilEp, x"04", 0, v.hyst);  -- Hysteresis
